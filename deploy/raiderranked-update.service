@@ -1,0 +1,11 @@
+[Unit]
+Description=Update RaiderRanked M+ score thresholds
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/raiderranked-api/venv/bin/python3 /opt/raiderranked-api/update_thresholds.py
+WorkingDirectory=/opt/raiderranked-api
+User=www-data
+Environment=RR_OUTPUT_DIR=/var/www/catto.at/api/raiderranked
