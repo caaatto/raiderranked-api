@@ -1,8 +1,8 @@
 # RaiderRanked Threshold Updater
 
-Daily cron job that fetches M+ score distribution from Raider.IO, computes percentile-based rank thresholds, and writes a JSON API file served at `catto.at/api/raiderranked/thresholds.json`.
+Daily cron job that fetches M+ score distribution from Raider.IO, computes percentile-based rank thresholds and the Top 100 cutoff score, and writes a JSON API file served at `catto.at/api/raiderranked/thresholds.json`.
 
-The [RaiderRanked](https://github.com/caaatto/RaiderRanked) WoW addon reads these thresholds to keep its rank brackets up to date with the current season's score distribution.
+The [RaiderRanked](https://github.com/caaatto/RaiderRanked) WoW addon reads these thresholds to keep its rank brackets and Top 100 aura up to date with the current season's score distribution.
 
 ## Setup
 
@@ -22,15 +22,15 @@ python3 update_thresholds.py
 RR_OUTPUT_DIR=./output python3 update_thresholds.py
 
 # override season/region
-RR_SEASON=season-tww-2 RR_REGION=eu python3 update_thresholds.py
+RR_SEASON=season-mn-1 RR_REGION=eu python3 update_thresholds.py
 ```
 
 ## Environment Variables
 
 | Variable | Default | Description |
 |---|---|---|
-| `RR_SEASON` | `season-tww-2` | Raider.IO season slug |
-| `RR_REGION` | `world` | Region (`us`, `eu`, `world`) |
+| `RR_SEASON` | `season-mn-1` | Raider.IO season slug |
+| `RR_REGION` | `eu` | Region (`us`, `eu`, `world`) |
 | `RR_OUTPUT_DIR` | `/var/www/catto.at/api/raiderranked` | Where to write `thresholds.json` |
 
 ## Deployment
@@ -51,20 +51,21 @@ GET https://catto.at/api/raiderranked/thresholds.json
 
 ```json
 {
-  "season": "season-tww-2",
-  "updated": "2026-03-30T00:00:00Z",
-  "totalPlayers": 1445700,
+  "season": "season-mn-1",
+  "updated": "2026-04-02T01:34:45Z",
+  "totalPlayers": 626600,
+  "top100Score": 3472,
   "thresholds": {
-    "CHALLENGER":  { "minScore": 3252, "wingScore": 3252 },
-    "GRANDMASTER": { "minScore": 3152, "wingScore": 3202 },
-    "MASTER":      { "minScore": 3032, "wingScore": 3092 },
-    "DIAMOND":     { "minScore": 2810, "wingScore": 2921 },
-    "EMERALD":     { "minScore": 2701, "wingScore": 2755 },
-    "PLATINUM":    { "minScore": 2548, "wingScore": 2624 },
-    "GOLD":        { "minScore": 2071, "wingScore": 2309 },
-    "SILVER":      { "minScore": 890,  "wingScore": 1480 },
-    "BRONZE":      { "minScore": 303,  "wingScore": 596 },
-    "IRON":        { "minScore": 1,    "wingScore": 152 }
+    "CHALLENGER":  { "minScore": 3349, "wingScore": 3401 },
+    "GRANDMASTER": { "minScore": 3260, "wingScore": 3298 },
+    "MASTER":      { "minScore": 3138, "wingScore": 3189 },
+    "DIAMOND":     { "minScore": 2973, "wingScore": 3028 },
+    "EMERALD":     { "minScore": 2790, "wingScore": 2863 },
+    "PLATINUM":    { "minScore": 2626, "wingScore": 2683 },
+    "GOLD":        { "minScore": 2219, "wingScore": 2463 },
+    "SILVER":      { "minScore": 988,  "wingScore": 1683 },
+    "BRONZE":      { "minScore": 322,  "wingScore": 589 },
+    "IRON":        { "minScore": 1,    "wingScore": 170 }
   }
 }
 ```
