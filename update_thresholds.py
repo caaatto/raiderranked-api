@@ -106,6 +106,9 @@ class RioClient:
         return self._extract_score(entries[offset])
 
 
+TOP_100_POSITION = 99  # 0-indexed: position 99 = 100th player
+
+
 def compute(client):
     total = client.get_total()
     if total == 0:
@@ -113,6 +116,10 @@ def compute(client):
         sys.exit(1)
 
     print(f"Total ranked players: {total:,}")
+
+    # Top 100 threshold: score of the 100th ranked player
+    top100_score = max(1, client.score_at(TOP_100_POSITION))
+    print(f"  Top 100 score (pos {TOP_100_POSITION + 1}): {top100_score}")
 
     thresholds = {}
     for rank_id, top_pct, bot_pct in BRACKETS:
@@ -127,10 +134,10 @@ def compute(client):
         thresholds[rank_id] = {"minScore": min_score, "wingScore": wing_score}
         print(f"  {rank_id:15s}  min={min_score:5d}  wing={wing_score:5d}")
 
-    return total, thresholds
+    return total, top100_score, thresholds
 
 
-def write_json(total, thresholds):
+def write_json(total, top100_score, thresholds):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUTPUT_DIR / "thresholds.json"
 
@@ -138,6 +145,7 @@ def write_json(total, thresholds):
         "season": SEASON,
         "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "totalPlayers": total,
+        "top100Score": top100_score,
         "thresholds": thresholds,
     }
 
@@ -156,8 +164,8 @@ def main():
     print(f"Season: {SEASON} | Region: {REGION}\n")
 
     client = RioClient()
-    total, thresholds = compute(client)
-    write_json(total, thresholds)
+    total, top100_score, thresholds = compute(client)
+    write_json(total, top100_score, thresholds)
     print("Done.")
 
 
