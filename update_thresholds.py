@@ -16,11 +16,11 @@ from pathlib import Path
 
 import requests
 
-SEASON = os.getenv("RR_SEASON", "season-tww-2")
-REGION = os.getenv("RR_REGION", "world")
+SEASON = os.getenv("RR_SEASON", "season-mn-1")
+REGION = os.getenv("RR_REGION", "eu")
 OUTPUT_DIR = Path(os.getenv("RR_OUTPUT_DIR", "/var/www/catto.at/api/raiderranked"))
 
-RIO_BASE = "https://raider.io/api/v1"
+RIO_BASE = "https://raider.io/api"
 REQUEST_DELAY = 0.4  # be nice to rio
 
 # (rank_id, top_percentile, bottom_percentile)
@@ -37,6 +37,8 @@ BRACKETS = [
     ("BRONZE",      0.700, 0.900),
     ("IRON",        0.900, 1.000),
 ]
+
+TOP_100_POSITION = 99  # 0-indexed: position 99 = 100th player
 
 
 class RioClient:
@@ -55,7 +57,13 @@ class RioClient:
         time.sleep(REQUEST_DELAY)
         resp = self.session.get(
             f"{RIO_BASE}/mythic-plus/rankings/characters",
-            params={"season": SEASON, "region": REGION, "page": page},
+            params={
+                "season": SEASON,
+                "region": REGION,
+                "class": "all",
+                "role": "all",
+                "page": page,
+            },
             timeout=30,
         )
         resp.raise_for_status()
@@ -65,10 +73,13 @@ class RioClient:
 
     @staticmethod
     def _unpack(data):
-        """Handle both flat and nested response formats."""
-        inner = data.get("rankingData", data)
-        total = inner.get("totalCount", inner.get("total", 0))
-        entries = inner.get("rankings", inner.get("characters", []))
+        """Handle the Raider.IO rankings response format."""
+        inner = data.get("rankings", data)
+        ui = inner.get("ui", {})
+        page_size = ui.get("pageSize", 100)
+        last_page = ui.get("lastPage", 0)
+        total = (last_page + 1) * page_size
+        entries = inner.get("rankedCharacters", inner.get("rankings", []))
         return total, entries
 
     @staticmethod
@@ -104,9 +115,6 @@ class RioClient:
         if offset >= len(entries):
             return 0
         return self._extract_score(entries[offset])
-
-
-TOP_100_POSITION = 99  # 0-indexed: position 99 = 100th player
 
 
 def compute(client):
