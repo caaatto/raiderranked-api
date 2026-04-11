@@ -28,6 +28,10 @@ SEASON_OVERRIDE = os.getenv("RR_SEASON")
 EXPANSION_ID = int(os.getenv("RR_EXPANSION_ID", "11"))  # 11 = Midnight
 REGION = os.getenv("RR_REGION", "eu")
 OUTPUT_DIR = Path(os.getenv("RR_OUTPUT_DIR", "/var/www/catto.at/api/raiderranked"))
+# state.json defaults to next to thresholds.json. Override is useful in CI
+# contexts where the output dir is ephemeral (e.g. GitHub Actions ./build)
+# but the state needs to persist via a committed file at a stable path.
+STATE_PATH = Path(os.getenv("RR_STATE_PATH")) if os.getenv("RR_STATE_PATH") else None
 
 RIO_BASE = "https://raider.io/api"
 REQUEST_DELAY = 0.4  # be nice to rio
@@ -103,7 +107,7 @@ def resolve_active_season(seasons, now_iso, region, slug_override=None):
 # ── State persistence ──────────────────────────────────────────────────────
 
 def state_path():
-    return OUTPUT_DIR / "state.json"
+    return STATE_PATH if STATE_PATH else OUTPUT_DIR / "state.json"
 
 
 def read_state():
@@ -115,12 +119,13 @@ def read_state():
 
 
 def write_state(state):
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = state_path().with_suffix(".tmp")
+    path = state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
     with open(tmp, "w") as f:
         json.dump(state, f, indent=2)
         f.write("\n")
-    tmp.rename(state_path())
+    tmp.rename(path)
 
 
 # ── Raider.IO client ───────────────────────────────────────────────────────
