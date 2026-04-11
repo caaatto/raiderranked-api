@@ -3,15 +3,15 @@
 Fetch M+ score distribution from Raider.IO and compute
 percentile-based rank thresholds for RaiderRanked.
 
-Runs daily — on the catto.at server via systemd timer (writing to the
-public api dir), and in the caaatto/RaiderRanked GitHub Actions workflow
+Runs daily on the catto.at server via systemd timer (writing to the
+public api dir) and in the caaatto/RaiderRanked GitHub Actions workflow
 (feeding the addon's CurseForge release pipeline). Both deployments
 share this exact file.
 
 Auto-detects the current main season from Raider.IO's static-data
 endpoint, falls back to the last known good season from state.json if
 the static-data call fails. Writes thresholds.json (consumed by the
-website / patched into the addon) and state.json (internal bookkeeping
+website and patched into the addon) and state.json (internal bookkeeping
 used by the population sanity guard).
 """
 
@@ -64,7 +64,7 @@ BRACKETS = [
 TOP_100_POSITION = 99  # 0-indexed: position 99 = 100th player
 
 
-# ── Season resolution ──────────────────────────────────────────────────────
+# --- Season resolution ----------------------------------------------------
 
 def fetch_seasons(session):
     """Return the seasons list from Raider.IO static data for our expansion."""
@@ -88,7 +88,7 @@ def resolve_active_season(seasons, now_iso, region, slug_override=None):
     given region, prefer the one whose [starts, ends) window contains
     `now_iso`. If multiple match (e.g. a "post" season overlapping the
     next pre-patch), prefer the one with the latest start. If none is
-    currently live, fall back to the latest started season — Raider.IO
+    currently live, fall back to the latest started season. Raider.IO
     keeps old snapshots queryable, so the previous season is still the
     correct anchor during the gap before the next one launches.
     """
@@ -108,7 +108,7 @@ def resolve_active_season(seasons, now_iso, region, slug_override=None):
     return max(pool, key=lambda s: s["starts"][region])
 
 
-# ── State persistence ──────────────────────────────────────────────────────
+# --- State persistence ----------------------------------------------------
 
 def state_path():
     return STATE_PATH if STATE_PATH else OUTPUT_DIR / "state.json"
@@ -132,7 +132,7 @@ def write_state(state):
     tmp.rename(path)
 
 
-# ── Raider.IO client ───────────────────────────────────────────────────────
+# --- Raider.IO client -----------------------------------------------------
 
 class RioClient:
     """Thin wrapper around the Raider.IO rankings API with page caching."""
@@ -211,7 +211,7 @@ class RioClient:
         return self._extract_score(entries[offset])
 
 
-# ── Threshold computation ──────────────────────────────────────────────────
+# --- Threshold computation ------------------------------------------------
 
 def compute(client):
     total = client.get_total()
@@ -241,7 +241,7 @@ def compute(client):
     return total, top100_score, thresholds
 
 
-# ── Output ─────────────────────────────────────────────────────────────────
+# --- Output ---------------------------------------------------------------
 
 def write_json(season_meta, total, top100_score, thresholds):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -268,7 +268,7 @@ def write_json(season_meta, total, top100_score, thresholds):
     print(f"Written to {out}")
 
 
-# ── Main ───────────────────────────────────────────────────────────────────
+# --- Main -----------------------------------------------------------------
 
 def resolve_with_fallback(session, state, now_iso):
     """Resolve the active season, with graceful degradation when the
@@ -325,7 +325,7 @@ def main():
 
     promoted = state.get("activeSeason") and state["activeSeason"] != active_season
     if promoted:
-        print(f"*** Season promoted: {state['activeSeason']} → {active_season} ***")
+        print(f"*** Season promoted: {state['activeSeason']} -> {active_season} ***")
     print(f"Active season: {active_season} ({season_meta.get('name', '?')})")
     print(f"Region start: {season_meta.get('starts', {}).get(REGION, '?')}\n")
 
@@ -343,7 +343,7 @@ def main():
         and total < last_total * (1 - MAX_POPULATION_DROP)
     ):
         print(
-            f"ERROR: totalPlayers dropped {last_total:,} → {total:,} "
+            f"ERROR: totalPlayers dropped {last_total:,} -> {total:,} "
             f"(>{int(MAX_POPULATION_DROP * 100)}% on same season). "
             f"Refusing to overwrite.",
             file=sys.stderr,
