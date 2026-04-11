@@ -3,12 +3,16 @@
 Fetch M+ score distribution from Raider.IO and compute
 percentile-based rank thresholds for RaiderRanked.
 
-Runs daily via systemd timer. Auto-detects the current main season
-from Raider.IO's static-data endpoint, falls back to the last known
-good season from state.json if the static-data call fails.
+Runs daily — on the catto.at server via systemd timer (writing to the
+public api dir), and in the caaatto/RaiderRanked GitHub Actions workflow
+(feeding the addon's CurseForge release pipeline). Both deployments
+share this exact file.
 
-Writes thresholds.json (consumed by the website) and state.json
-(internal bookkeeping) to the configured output directory.
+Auto-detects the current main season from Raider.IO's static-data
+endpoint, falls back to the last known good season from state.json if
+the static-data call fails. Writes thresholds.json (consumed by the
+website / patched into the addon) and state.json (internal bookkeeping
+used by the population sanity guard).
 """
 
 import json
