@@ -25,11 +25,16 @@ RR_OUTPUT_DIR=./output python3 update_thresholds.py
 RR_SEASON=season-mn-2 python3 update_thresholds.py
 ```
 
-## Season Auto-Detection
+## Auto-Detection
 
-`update_thresholds.py` resolves the active season from Raider.IO's `mythic-plus/static-data` endpoint on every run. It picks the `is_main_season` slug for the configured region whose `[starts, ends)` window contains "now"; if multiple windows overlap (post-season vs. pre-patch), the one with the latest start wins. If static-data is unreachable, the script falls back to the last known good slug from `state.json`. `RR_SEASON` is only used for emergency overrides.
+`update_thresholds.py` resolves both the active expansion and the active main season from Raider.IO's `mythic-plus/static-data` endpoint on every run.
 
-This means season rollovers do not require a code change, a new commit, or a redeploy: the next scheduled run picks up the new slug automatically and the addon repo's CI then patches and ships an updated build.
+- **Expansion**: probes IDs starting at `EXPANSION_BASELINE` (11 = Midnight) upward and picks the expansion whose latest started main season is most recent for the configured region. When the next expansion ships its first main season, that season's start timestamp will outrank anything in the previous expansion, so the script promotes itself without a code change. Until that first season actually starts, the previous expansion still wins.
+- **Season**: among `is_main_season` slugs in the chosen expansion, picks the one whose `[starts, ends)` window contains "now". If multiple windows overlap (post-season vs. pre-patch), the one with the latest start wins.
+
+If static-data is unreachable, the script falls back to the last known good values from `state.json`. `RR_SEASON` and `RR_EXPANSION_ID` are only used for emergency pins; the daily cron deployment leaves both unset.
+
+This means both season rollovers (MN1 -> MN2) and expansion rollovers (Midnight -> next) happen with zero manual intervention: the next scheduled run picks up the new slug, the addon repo's CI patches the Lua constants from the new `seasonStart`, and a fresh build ships to CurseForge.
 
 ## Population Sanity Guard
 
@@ -39,9 +44,9 @@ To prevent half-empty Raider.IO snapshots from clobbering a healthy `thresholds.
 
 | Variable | Default | Description |
 |---|---|---|
-| `RR_SEASON` | (auto) | Emergency override. When set, bypasses auto-detection and pins to this Raider.IO season slug (e.g. `season-mn-2`). |
+| `RR_SEASON` | (auto) | Emergency override. When set, bypasses season auto-detection and pins to this Raider.IO season slug (e.g. `season-mn-2`). |
 | `RR_REGION` | `eu` | Region (`us`, `eu`, `world`). Drives both the `starts/ends` window used for auto-detect and the rankings query. |
-| `RR_EXPANSION_ID` | `11` | Raider.IO expansion ID for static-data lookups. `11` = Midnight, `10` = TWW. |
+| `RR_EXPANSION_ID` | (auto) | Emergency override. When set, bypasses expansion auto-detection and pins to a specific Raider.IO expansion ID. `10` = TWW, `11` = Midnight. |
 | `RR_OUTPUT_DIR` | `/var/www/catto.at/api/raiderranked` | Where to write `thresholds.json`. |
 | `RR_STATE_PATH` | (next to `thresholds.json`) | Override path for `state.json`. Useful in CI where `RR_OUTPUT_DIR` is ephemeral but state needs a stable, committed path. |
 
