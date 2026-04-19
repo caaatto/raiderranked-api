@@ -79,6 +79,9 @@ STATE_PATH = Path(os.getenv("RR_STATE_PATH")) if os.getenv("RR_STATE_PATH") else
 
 RIO_BASE = "https://raider.io/api"
 REQUEST_DELAY = 0.4
+# Backoff (seconds) between retries on transient 5xx / connection
+# errors. Raider.io occasionally serves a one-off 502 mid-run.
+REQUEST_RETRY_BACKOFFS = [1, 2, 4, 8]
 
 MAX_POPULATION_DROP = 0.5
 
@@ -107,17 +110,42 @@ BRACKETS = [
 TOP_100_POSITION = 99
 
 
+# --- HTTP helper ----------------------------------------------------------
+
+def _request_json(session, url, params):
+    """GET with retry on transient failures. 4xx errors are raised
+    immediately since they won't fix themselves on retry.
+    """
+    attempts = len(REQUEST_RETRY_BACKOFFS) + 1
+    last_err = None
+    for attempt in range(attempts):
+        try:
+            resp = session.get(url, params=params, timeout=30)
+            resp.raise_for_status()
+            return resp.json()
+        except (requests.ConnectionError, requests.Timeout) as e:
+            last_err = e
+        except requests.HTTPError as e:
+            if e.response is None or e.response.status_code < 500:
+                raise
+            last_err = e
+        if attempt < attempts - 1:
+            wait = REQUEST_RETRY_BACKOFFS[attempt]
+            print(f"  retry after {wait}s: {last_err}", file=sys.stderr)
+            time.sleep(wait)
+    raise last_err
+
+
 # --- Season resolution (unchanged from single-region version) -------------
 
 def fetch_seasons(session, expansion_id):
     time.sleep(REQUEST_DELAY)
-    resp = session.get(
+    data = _request_json(
+        session,
         f"{RIO_BASE}/v1/mythic-plus/static-data",
-        params={"expansion_id": expansion_id},
-        timeout=30,
+        {"expansion_id": expansion_id},
     )
-    resp.raise_for_status()
-    return resp.json().get("seasons", [])
+    return data.get("seasons", [])
 
 
 def detect_active_expansion(session, region, now_iso):
@@ -211,19 +239,17 @@ class RioClient:
         if page in self._cache:
             return self._cache[page]
         time.sleep(REQUEST_DELAY)
-        resp = self.session.get(
+        data = _request_json(
+            self.session,
             f"{RIO_BASE}/mythic-plus/rankings/characters",
-            params={
+            {
                 "season": self.season,
                 "region": self.region,
                 "class": "all",
                 "role": "all",
                 "page": page,
             },
-            timeout=30,
         )
-        resp.raise_for_status()
-        data = resp.json()
         self._cache[page] = data
         return data
 
@@ -297,13 +323,12 @@ def fetch_faction_quantiles(session, season, region):
     covered: horde, alliance, all.
     """
     time.sleep(REQUEST_DELAY)
-    resp = session.get(
+    data = _request_json(
+        session,
         f"{RIO_BASE}/v1/mythic-plus/season-cutoffs",
-        params={"season": season, "region": region},
-        timeout=30,
+        {"season": season, "region": region},
     )
-    resp.raise_for_status()
-    return resp.json().get("cutoffs", {})
+    return data.get("cutoffs", {})
 
 
 def _score_at_quantile(quantile_values, q):
